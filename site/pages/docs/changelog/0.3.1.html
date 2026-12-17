@@ -1,0 +1,73 @@
+{% extends "layouts/docs.html" %}
+{% from "components/icon/icon.html" import icon %}
+{% set release = {} %}
+{% for r in json("data/changelog.json").releases %}{% if r.version == "0.3.1" %}{% set release = r %}{% endif %}{% endfor %}
+{% set title = "v" + release.version %}
+{% set description = release.summary %}
+
+{% block content %}
+  <div class="not-prose flex flex-wrap items-center gap-3">
+    <a href="/docs/changelog" class="btn btn-ghost btn-sm -ml-3">{{ icon("arrow-left") }} All releases</a>
+    {% if not release.date %}
+      <span class="badge badge-primary">In development</span>
+      <span class="muted">Not released yet</span>
+    {% else %}
+      <span class="badge badge-primary">Latest</span>
+      <time datetime="{{ release.date }}" class="muted">{{ release.date }}</time>
+    {% endif %}
+  </div>
+
+  {% if not release.date %}
+    <p class="muted">
+      This release is still being worked on. The notes below grow as work is committed, alongside the
+      <code>0.3.1 — Unreleased</code> section of
+      <a href="https://github.com/susonwaiba/htmx-ui/blob/main/CHANGELOG.md" target="_blank">CHANGELOG.md</a>.
+    </p>
+  {% endif %}
+
+  <h2 id="added">Added</h2>
+  <h3>Components</h3>
+  <ul>
+    <li>
+      <strong><a href="/docs/components/resizable">Resizable</a></strong> (<code>.resizable</code>,
+      <code>data-resizable</code>): panels with draggable, keyboard-accessible handles between them
+      (<code>role="separator"</code>, arrows / <kbd>Shift</kbd>+arrows / <kbd>Home</kbd> / <kbd>End</kbd>), per-panel
+      <code>data-size</code> / <code>data-min</code> / <code>data-max</code>, vertical groups and nesting, collapsible
+      panels (drag past half the minimum, <kbd>Enter</kbd> on the handle, or <code>data-resizable-toggle</code> buttons
+      anywhere), <code>data-resizable-id</code> to remember the layout, and a <code>resizable:change</code> event.
+      Iframes ignore the pointer while dragging so drags over previews keep tracking.
+    </li>
+  </ul>
+  <h3>Scaffolder</h3>
+  <ul>
+    <li>
+      <strong>create-htmx-ui</strong> writes an <code>AGENTS.md</code>: the stack, the project layout, htmx-ui
+      conventions, the docs for the project's htmx-ui version and the commands, between
+      <code>&lt;!-- htmx-ui:start --&gt;</code> / <code>&lt;!-- htmx-ui:end --&gt;</code> markers, followed by a
+      section for the project's own notes. <code>agentsSection()</code>, <code>agentsGuide()</code> and
+      <code>refreshAgentsGuide()</code> are exported, so tools can rewrite the htmx-ui section for a newer version and
+      keep the rest.
+    </li>
+  </ul>
+
+  <h2 id="fixed">Fixed</h2>
+  <ul>
+    <li>
+      <strong>create-htmx-ui</strong>: the generated README said <code>bun build</code> (Bun's bundler) for the build
+      script; it says <code>bun run build</code> now.
+    </li>
+    <li>
+      <strong>Engine (Bun)</strong>: <code>htmx-ui build</code> gave Tailwind <code>pages/</code> as its root
+      (Bun.build's), so automatic source detection skipped <code>layouts/</code> and <code>partials/</code>, and classes
+      used only there were missing from the built CSS unless the stylesheet had <code>@source "./"</code>. The build
+      now hands Tailwind the project root, as <code>htmx-ui dev</code> already did.
+    </li>
+    <li>
+      <strong>Engine (Bun dev)</strong>: changing a Nunjucks dependency that isn't the page entry
+      (<code>data/*.json</code>, layouts, partials, macros, includes, SVG/JSON read by templates) now re-renders the
+      page. The dev server was re-importing the page with a new query string but Bun's browser HMR kept the old bundled
+      HTML module, so the reload signal fired and the content stayed stale until restart. Dev now turns browser HMR off
+      and uses the engine's reload stream for every change.
+    </li>
+  </ul>
+{% endblock %}

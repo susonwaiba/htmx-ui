@@ -1,6 +1,11 @@
 {
-  "latestReleased": "0.3.0",
+  "latestReleased": "0.3.1",
   "releases": [
+    {
+      "version": "0.3.1",
+      "date": "2026-12-17",
+      "summary": "Resizable panels with drag, keyboard and collapse; create-htmx-ui writes an AGENTS.md for coding agents; and Bun dev/build fixes so template dependency changes and layout/partial styles are picked up."
+    },
     {
       "version": "0.3.0",
       "date": "2026-10-08",

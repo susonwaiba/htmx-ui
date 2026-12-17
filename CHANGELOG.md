@@ -5,7 +5,7 @@ create-htmx-ui are listed here. The packages are released together with one vers
 versions may contain breaking changes, each listed with migration notes.
 The docs site has a fuller page per release (`/docs/changelog`).
 
-## Unreleased
+## 0.3.1 — 2026-12-17
 
 ### Added
 
@@ -26,6 +26,10 @@ The docs site has a fuller page per release (`/docs/changelog`).
 - **Engine (Bun)**: `htmx-ui build` gave Tailwind `pages/` as its root (Bun.build's), so automatic source detection
   skipped `layouts/` and `partials/`, and classes used only there were missing from the built CSS unless the
   stylesheet had `@source "./"`. The build now hands Tailwind the project root, as `htmx-ui dev` already did.
+- **Engine (Bun dev)**: changing a Nunjucks dependency that isn't the page entry (`data/*.json`, layouts, partials,
+  macros, includes, SVG/JSON read by templates) now re-renders the page. The dev server was re-importing the page with a
+  new query string but Bun's browser HMR kept the old bundled HTML module, so the reload signal fired and the content
+  stayed stale until restart. Dev now turns browser HMR off and uses the engine's reload stream for every change.
 
 ## 0.3.0 — 2026-10-08
 
