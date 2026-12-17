@@ -9,7 +9,8 @@
 // page: pages/404.html when the project has one, htmx-ui's default otherwise.
 //
 // What reloads what:
-//   - scripts, and stylesheets a page or script links directly: Bun's HMR.
+//   - scripts, and stylesheets a page or script links directly: the reload stream
+//     (Bun's browser HMR is off because it caches rendered HTML by path).
 //   - templates a page is rendered from (layouts, partials, macros, data), and
 //     stylesheets only Tailwind reads (the ones a stylesheet @imports): not in Bun's
 //     bundle graph. So this watches the template roots and the linked packages,
@@ -48,6 +49,10 @@ const reevaluated = devState() !== undefined;
 const state = initDevState();
 for (const w of state.watchers.splice(0)) w.close();
 clearInterval(state.ping);
+// Bun's browser HMR caches an HTML module by its path, so `import(file + "?v=2")`
+// would serve the old page when only its template or data changed. Dev turns HMR
+// off: the engine's reload stream below is the live-update mechanism, and a new
+// query string makes Bun call the plugin again for every page on every change.
 state.load = pageLoader(config);
 if (reevaluated) state.version++; // the pages bundled so far were rendered by the old code
 
@@ -100,7 +105,7 @@ async function fallback(req: Request): Promise<Response> {
 const server = Bun.serve({
   port: config.port,
   routes: await routes(),
-  development: { hmr: true, console: true },
+  development: { hmr: false, console: true },
   idleTimeout: 0, // keep reload streams open
   fetch: fallback,
 });
@@ -126,11 +131,11 @@ const changed = () => {
   }, 60);
 };
 
-// What a change to a file means: scripts are Bun's (HMR in the browser, --hot
-// here); a stylesheet may be one Tailwind @imports, which Bun doesn't see (one it
-// does see, it also hot-swaps; telling the two apart isn't reliable); anything
-// else under a template root is a template, data or an icon.
-const SCRIPT = /\.([cm]?[jt]sx?|map)$/;
+// What a change to a file means: anything watched that a page uses (a script, a
+// template, data, an icon or a stylesheet Tailwind imports) needs a page reload.
+// Bun's HMR is off, so script edits go through the same stream as the others; the
+// config, its plugins, mock routes and engine code are re-run by --hot (which
+// also reloads open pages).
 // Editors that save by writing a temporary file and renaming it over the original
 // (x.css.tmp, x.css~, JetBrains' x.css___jb_tmp___) cause an event that, from Bun's
 // fs.watch, names only the temporary file: judge it as the file it becomes.
@@ -138,12 +143,11 @@ const TEMPORARY = /(\.tmp|~|___jb_\w+___)+$/;
 // Files that never become the saved one: vim's 4913 probe, swap files, Emacs locks.
 const SCRATCH = /^(4913|\.#.*|.*\.sw[a-p])$/;
 const inside = (dir: string, file: string) => file === dir || file.startsWith(dir + sep);
-const roots = config.roots.map((r) => r.dir);
+const watched = [...new Set([...config.roots.map((r) => r.dir), ...linkedPackages(config.root)])];
 const reloads = (event: string) => {
   if (SCRATCH.test(basename(event))) return false;
   const file = event.replace(TEMPORARY, "");
-  if (SCRIPT.test(file)) return false;
-  return file.endsWith(".css") || roots.some((r) => inside(r, file));
+  return file.endsWith(".css") || watched.some((dir) => inside(dir, file));
 };
 
 /**
@@ -185,9 +189,9 @@ function watchTree(root: string) {
   }
 }
 
-// The template roots, and the linked packages for their stylesheets; a directory
-// inside another one already watched is covered by it.
-const trees = [...new Set([...roots, ...linkedPackages(config.root)])].filter(existsSync);
+// The template roots, and the linked packages for their stylesheets and scripts;
+// a directory inside another one already watched is covered by it.
+const trees = watched.filter(existsSync);
 for (const dir of trees) if (!trees.some((other) => other !== dir && inside(other, dir))) watchTree(dir);
 
 state.ping = setInterval(() => broadcast(": ping\n\n"), 15_000);
